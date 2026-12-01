@@ -50,7 +50,6 @@ production-backed local runtime changes.
 - CAVEMAN_OVERRIDE_MODEL_ADOPTED=true
 
 - AUTHORITY=anclora-governance
-- WORKSPACE_POLICY_STATUS=DEPRECATED_COMPATIBILITY_PROJECTION (ANCLORA_WORKSPACE_AGENT_POLICY.md; not an authority)
 
 
 

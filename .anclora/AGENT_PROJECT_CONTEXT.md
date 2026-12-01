@@ -12,7 +12,7 @@ PRODUCT_FAMILY=Anclora Group
 
 ## Authority and bootstrap
 
-This repository follows the workspace policy in `../ANCLORA_WORKSPACE_AGENT_POLICY.md`.
+This repository follows the workspace `../AGENTS.md`.
 The current explicit instruction from Toni has operational precedence, followed by
 the workspace policy, these contracts, repository instructions and generic defaults.
 
@@ -29,7 +29,7 @@ Before changing code, agents must read, in order:
 ## Canonical QA & Adaptive Execution Bootstrap
 
 Workspace governance defines:
-[`../../ANCLORA_WORKSPACE_AGENT_POLICY.md`](../../ANCLORA_WORKSPACE_AGENT_POLICY.md)
+[`../../AGENTS.md`](../../AGENTS.md)
 
 Defaults:
 - `QA_MODE=AUTO`
@@ -86,8 +86,7 @@ Repository-specific runtime minima are defined in [`PRODUCTION_RUNTIME.md`](PROD
 All development work must be performed directly on the `development` branch.
 
 - Do NOT create feature branches (`feat/*`, `fix/*`, `refactor/*`, `reconcile/*`).
-- Present validated work in the development environment and wait for Toni's explicit approval before committing or pushing to `development`.
-- After that push, wait for Toni's Preview review; only `PROMOTE=FULL` authorizes the full asynchronous promotion chain.
+- Commit and push to `development` when the owner's instruction includes them (D-2026-0064); only `PROMOTE=FULL` authorizes the full asynchronous promotion chain.
 - Promotion is not automatic. An explicit current-task user request may authorize the canonical flow: `development` → `staging` → `production` → `main`.
 - Use `.github/workflows/promote.yml` for promotion (fast-forward only).
 - Never force-push to any canonical branch.
