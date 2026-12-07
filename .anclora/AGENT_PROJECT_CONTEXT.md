@@ -86,8 +86,8 @@ Repository-specific runtime minima are defined in [`PRODUCTION_RUNTIME.md`](PROD
 All development work must be performed directly on the `development` branch.
 
 - Do NOT create feature branches (`feat/*`, `fix/*`, `refactor/*`, `reconcile/*`).
-- Commit and push to `development` when the owner's instruction includes them (D-2026-0064); only `PROMOTE=FULL` authorizes the full asynchronous promotion chain.
-- Promotion is not automatic. An explicit current-task user request may authorize the canonical flow: `development` → `staging` → `production` → `main`.
+- Finished and validated work has standing authorization (D-2026-0066): publish, promote (`development` → `staging` → `production` → `main`, via `.github/workflows/promote.yml`, fast-forward only), verify the effective deployment and sync, unless the owner expressly restricts it.
+- The migration gate and required checks of the manifest apply unchanged.
 - Use `.github/workflows/promote.yml` for promotion (fast-forward only).
 - Never force-push to any canonical branch.
 - Never commit functional changes directly to `staging`, `production`, or `main`.
