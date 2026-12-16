@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.cors import CORSMiddleware
 
 from auth import SESSION_DAYS, auth_router, get_current_user
+from auth_access_journey import access_journey_router
+from auth_anclora_identity import identity_router
 from column_inference import infer_column_names
 from config import get_settings
 from db.models import (
@@ -877,6 +879,8 @@ async def local_qa_login(
 
 
 app.include_router(auth_router)
+app.include_router(access_journey_router)
+app.include_router(identity_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

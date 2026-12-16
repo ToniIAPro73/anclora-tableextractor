@@ -14,6 +14,10 @@ async def get_by_email(session: AsyncSession, email: str) -> UserRow | None:
     return await session.scalar(select(UserRow).where(UserRow.email == email))
 
 
+async def get_by_identity_sub(session: AsyncSession, identity_sub: str) -> UserRow | None:
+    return await session.scalar(select(UserRow).where(UserRow.identity_sub == identity_sub))
+
+
 async def upsert(
     session: AsyncSession,
     *,

@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     auth_admin_emails: str = ""
     auth_invitation_ttl_hours: int = 72
     auth_password_min_length: int = 12
+    operator_access_token_sha256: str = ""
+    access_request_notify_emails: str = ""
+    anclora_identity_enabled: bool = False
+    anclora_identity_issuer_url: str = "https://anclora-identity.anclora.com"
+    anclora_identity_client_id: str = "tableextractor"
+    anclora_identity_client_secret: str = ""
+    anclora_identity_redirect_uri: str = "http://localhost:8000/api/auth/anclora-identity/callback"
+    anclora_identity_mail_client_id: str = "tableextractor"
+    anclora_identity_mail_secret: str = ""
     google_client_id: str = ""
     google_client_secret: str = ""
     google_sheets_redirect_uri: str = ""
