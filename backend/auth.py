@@ -402,7 +402,7 @@ async def logout(
     if request.cookies.get("auth_method") == "identity" and settings.anclora_identity_enabled and settings.anclora_identity_issuer_url:
         issuer = settings.anclora_identity_issuer_url.rstrip("/")
         post_logout = settings.frontend_url.rstrip("/") + "/"
-        identity_logout_url = f"{issuer}/oidc/session/end?{urlencode({'post_logout_redirect_uri': post_logout, 'client_id': settings.anclora_identity_client_id})}"
+        identity_logout_url = f"{issuer}/session/end?{urlencode({'post_logout_redirect_uri': post_logout, 'client_id': settings.anclora_identity_client_id})}"
     response.delete_cookie("session_token", path="/")
     response.delete_cookie("auth_method", path="/")
     return {"ok": True, "identity_logout_url": identity_logout_url}

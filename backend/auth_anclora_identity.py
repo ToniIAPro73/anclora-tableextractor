@@ -104,7 +104,7 @@ async def identity_login(redirect: str = "/upload", prompt: Optional[str] = None
     if prompt == "login":
         params["prompt"] = "login"
     query = urlencode(params)
-    res = RedirectResponse(url=f"{s.anclora_identity_issuer_url.rstrip('/')}/oidc/auth?{query}", status_code=302)
+    res = RedirectResponse(url=f"{s.anclora_identity_issuer_url.rstrip('/')}/auth?{query}", status_code=302)
     res.set_cookie(STATE_COOKIE, state, httponly=True, secure=s.app_env == "production", samesite="lax", path="/", max_age=STATE_TTL_SECONDS)
     return res
 
@@ -136,7 +136,7 @@ async def identity_link_start(redirect: str = "/upload", user: User = Depends(ge
         "code_challenge_method": "S256",
         "prompt": "login",
     })
-    res = RedirectResponse(url=f"{s.anclora_identity_issuer_url.rstrip('/')}/oidc/auth?{query}", status_code=302)
+    res = RedirectResponse(url=f"{s.anclora_identity_issuer_url.rstrip('/')}/auth?{query}", status_code=302)
     res.set_cookie(STATE_COOKIE, state, httponly=True, secure=s.app_env == "production", samesite="lax", path="/", max_age=STATE_TTL_SECONDS)
     return {"redirect_url": res.headers["location"]}
 
@@ -175,7 +175,7 @@ async def identity_callback(
 
     async with httpx.AsyncClient(timeout=10.0) as client:
         token_res = await client.post(
-            f"{issuer}/oidc/token",
+            f"{issuer}/token",
             data={
                 "grant_type": "authorization_code",
                 "code": code,
@@ -190,12 +190,15 @@ async def identity_callback(
         access_token = token_res.json().get("access_token")
         if not access_token:
             return RedirectResponse(url=f"{frontend}/login?error=identity_token", status_code=302)
-        userinfo_res = await client.get(f"{issuer}/oidc/me", headers={"Authorization": f"Bearer {access_token}"})
+        userinfo_res = await client.get(f"{issuer}/me", headers={"Authorization": f"Bearer {access_token}"})
         if userinfo_res.status_code >= 400:
             return RedirectResponse(url=f"{frontend}/login?error=identity_userinfo", status_code=302)
-        sub = userinfo_res.json().get("sub")
+        userinfo = userinfo_res.json()
+        sub = userinfo.get("sub")
         if not sub:
             return RedirectResponse(url=f"{frontend}/login?error=identity_userinfo", status_code=302)
+        if not userinfo.get("email_verified"):
+            return RedirectResponse(url=f"{frontend}/login?error=identity_email_unverified", status_code=302)
 
     if state_data["mode"] == "link":
         user_row = await users.get_by_id(db, state_data["user_id"])
