@@ -385,6 +385,7 @@ async def google_callback(
 
 @auth_router.post("/logout")
 async def logout(
+    request: Request,
     response: Response,
     session_token: Optional[str] = Cookie(default=None),
     authorization: Optional[str] = Header(default=None),
@@ -396,8 +397,15 @@ async def logout(
     if token:
         await sessions.delete_token(db, token)
         await db.commit()
+    identity_logout_url = None
+    settings = get_settings()
+    if request.cookies.get("auth_method") == "identity" and settings.anclora_identity_enabled and settings.anclora_identity_issuer_url:
+        issuer = settings.anclora_identity_issuer_url.rstrip("/")
+        post_logout = settings.frontend_url.rstrip("/") + "/"
+        identity_logout_url = f"{issuer}/oidc/session/end?{urlencode({'post_logout_redirect_uri': post_logout, 'client_id': settings.anclora_identity_client_id})}"
     response.delete_cookie("session_token", path="/")
-    return {"ok": True}
+    response.delete_cookie("auth_method", path="/")
+    return {"ok": True, "identity_logout_url": identity_logout_url}
 
 
 @auth_router.get("/me", response_model=User)

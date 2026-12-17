@@ -87,12 +87,12 @@ async def identity_status():
 
 
 @identity_router.get("/login")
-async def identity_login(redirect: str = "/upload"):
+async def identity_login(redirect: str = "/upload", prompt: Optional[str] = None):
     _require_enabled()
     s = get_settings()
     verifier, challenge = _pkce_pair()
     state = _sign_state({"mode": "login", "verifier": verifier, "redirect": _safe_redirect(redirect), "exp": int(time.time()) + STATE_TTL_SECONDS})
-    query = urlencode({
+    params = {
         "client_id": s.anclora_identity_client_id,
         "redirect_uri": s.anclora_identity_redirect_uri,
         "response_type": "code",
@@ -100,14 +100,28 @@ async def identity_login(redirect: str = "/upload"):
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
-    })
+    }
+    if prompt == "login":
+        params["prompt"] = "login"
+    query = urlencode(params)
     res = RedirectResponse(url=f"{s.anclora_identity_issuer_url.rstrip('/')}/oidc/auth?{query}", status_code=302)
     res.set_cookie(STATE_COOKIE, state, httponly=True, secure=s.app_env == "production", samesite="lax", path="/", max_age=STATE_TTL_SECONDS)
     return res
 
 
 @identity_router.get("/link")
-async def identity_link(redirect: str = "/upload", user: User = Depends(get_current_user)):
+async def identity_link_state(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    _require_enabled()
+    user_row = await users.get_by_id(db, user.user_id)
+    pwd = await auth_repo.get_password(db, user.user_id)
+    return {
+        "linked": bool(user_row and user_row.identity_sub),
+        "can_unlink": bool(pwd),
+    }
+
+
+@identity_router.post("/link")
+async def identity_link_start(redirect: str = "/upload", user: User = Depends(get_current_user)):
     _require_enabled()
     s = get_settings()
     verifier, challenge = _pkce_pair()
@@ -120,10 +134,26 @@ async def identity_link(redirect: str = "/upload", user: User = Depends(get_curr
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
+        "prompt": "login",
     })
     res = RedirectResponse(url=f"{s.anclora_identity_issuer_url.rstrip('/')}/oidc/auth?{query}", status_code=302)
     res.set_cookie(STATE_COOKIE, state, httponly=True, secure=s.app_env == "production", samesite="lax", path="/", max_age=STATE_TTL_SECONDS)
-    return res
+    return {"redirect_url": res.headers["location"]}
+
+
+@identity_router.delete("/link")
+async def identity_unlink(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    _require_enabled()
+    user_row = await users.get_by_id(db, user.user_id)
+    if not user_row or not user_row.identity_sub:
+        return {"linked": False}
+    pwd = await auth_repo.get_password(db, user.user_id)
+    if not pwd:
+        raise HTTPException(status_code=409, detail="LAST_ACCESS_METHOD")
+    user_row.identity_sub = None
+    await auth_repo.audit(db, event="identity_unlinked", email=user_row.email, user_id=user_row.user_id)
+    await db.commit()
+    return {"linked": False}
 
 
 @identity_router.get("/callback")
@@ -189,6 +219,7 @@ async def identity_callback(
 
     res = RedirectResponse(url=f"{frontend}{_safe_redirect(state_data.get('redirect'))}", status_code=302)
     await _new_session(db, res, user_row.user_id)
+    res.set_cookie("auth_method", "identity", httponly=True, secure=s.app_env == "production", samesite="lax", path="/", max_age=7 * 24 * 60 * 60)
     await auth_repo.audit(db, event="identity_login_succeeded", email=user_row.email, user_id=user_row.user_id)
     await db.commit()
     res.delete_cookie(STATE_COOKIE, path="/")

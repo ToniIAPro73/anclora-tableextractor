@@ -23,12 +23,18 @@ export const AuthProvider = ({ children }) => {
   }, [checkAuth]);
 
   const logout = useCallback(async () => {
+    let identityLogoutUrl = null;
     try {
-      await api.post("/auth/logout");
+      const res = await api.post("/auth/logout");
+      identityLogoutUrl = res.data?.identity_logout_url || null;
     } catch (e) {
       /* noop */
     }
     setUser(null);
+    if (identityLogoutUrl) {
+      window.location.assign(identityLogoutUrl);
+      return;
+    }
     window.location.href = "/";
   }, []);
 
