@@ -87,6 +87,7 @@ class ActivateIn(BaseModel):
 class OperatorInviteIn(BaseModel):
     email: str
     locale: Optional[str] = None
+    suppress_mail: bool = False
 
 
 async def submit_access_request(
@@ -401,6 +402,31 @@ async def operator_invite(
     operator: str = Depends(require_operator),
     db: AsyncSession = Depends(get_db),
 ):
+    if body.suppress_mail:
+        address = _clean_email(body.email)
+        if not address:
+            raise HTTPException(status_code=400, detail="Correo no válido.")
+        existing_user = await users.get_by_email(db, address)
+        if existing_user and existing_user.status == "active":
+            return {
+                "status": "already_active",
+                "mail_sent": False,
+                "app_url": get_settings().frontend_url.rstrip("/"),
+            }
+        _, raw = await auth_repo.create_invitation(
+            db,
+            email=address,
+            created_by=operator,
+            ttl_hours=get_settings().auth_invitation_ttl_hours,
+        )
+        await auth_repo.audit(
+            db,
+            event="invitation_created",
+            email=address,
+            metadata={"created_by": operator, "suppress_mail": True},
+        )
+        await db.commit()
+        return {"status": "invited", "mail_sent": False, "activation_url": _activation_link(raw)}
     try:
         sent = await invite_directly(db, body.email, body.locale, operator)
     except ValueError as err:
