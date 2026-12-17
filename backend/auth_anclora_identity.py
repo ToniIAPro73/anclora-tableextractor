@@ -96,7 +96,7 @@ async def identity_login(redirect: str = "/upload", prompt: Optional[str] = None
         "client_id": s.anclora_identity_client_id,
         "redirect_uri": s.anclora_identity_redirect_uri,
         "response_type": "code",
-        "scope": "openid profile email",
+        "scope": "openid profile email anclora_platform",
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
@@ -130,7 +130,7 @@ async def identity_link_start(redirect: str = "/upload", user: User = Depends(ge
         "client_id": s.anclora_identity_client_id,
         "redirect_uri": s.anclora_identity_redirect_uri,
         "response_type": "code",
-        "scope": "openid profile email",
+        "scope": "openid profile email anclora_platform",
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
@@ -213,6 +213,30 @@ async def identity_callback(
         return res
 
     user_row = await users.get_by_identity_sub(db, sub)
+    if user_row is None:
+        platform_roles = userinfo.get("platform_roles") or []
+        app_memberships = userinfo.get("application_memberships") or []
+        admitted_by_identity = "GROUP_OWNER" in platform_roles or "tableextractor" in app_memberships
+        verified_email = str(userinfo.get("email") or "").strip().lower()
+        if admitted_by_identity and verified_email:
+            user_row = await users.get_by_email(db, verified_email)
+            if user_row is not None:
+                user_row.identity_sub = sub
+                await auth_repo.audit(db, event="identity_auto_linked", email=user_row.email, user_id=user_row.user_id)
+            else:
+                from db.models import UserRow
+                import uuid
+                user_row = UserRow(
+                    user_id=f"user_{uuid.uuid4().hex[:12]}",
+                    email=verified_email,
+                    name=(userinfo.get("name") or verified_email.split("@")[0])[:120],
+                    status="active",
+                    identity_sub=sub,
+                )
+                db.add(user_row)
+                await db.flush()
+                await auth_repo.audit(db, event="identity_auto_provisioned", email=user_row.email, user_id=user_row.user_id)
+            await db.commit()
     if not user_row or user_row.status != "active":
         await auth_repo.audit(db, event="identity_login_rejected", metadata={"reason": "not_linked"})
         await db.commit()
